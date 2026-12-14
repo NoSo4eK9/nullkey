@@ -3,6 +3,7 @@ import secrets
 
 from argon2.low_level import Type, hash_secret_raw
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
 
 
 MAGIC = b"NKEY"
@@ -56,5 +57,18 @@ def encrypt(plaintext, password, m=DEFAULT_M, t=DEFAULT_T, p=DEFAULT_P) -> bytes
     nonce = secrets.token_bytes(NONCE_LEN)
     key = derive_key(password, salt, m, t, p)
     header = pack_header(m, t, p, salt, nonce)
-    cipher_text = AESGCM(key).encrypt(nonce, plaintext, header)
-    return header + cipher_text
+    ciphertext = AESGCM(key).encrypt(nonce, plaintext, header)  # ciphertext with tag
+    return header + ciphertext
+
+
+def decrypt(data, password) -> bytes:
+    m, t, p, salt, nonce = unpack_header(data)
+    if len(data[HEADER_SIZE:]) < TAG_LEN:
+        raise ValueError(f"File too short: {len(data)} bytes, need at least {HEADER_SIZE + TAG_LEN}")
+    key = derive_key(password, salt, m, t, p)
+    header = data[:HEADER_SIZE]
+    ciphertext = data[HEADER_SIZE:]  # ciphertext with tag
+    try:
+        return AESGCM(key).decrypt(nonce, ciphertext, header)
+    except InvalidTag:
+        raise ValueError("Wrong password or corrupted file") from None

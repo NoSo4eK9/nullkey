@@ -2,6 +2,7 @@ import struct
 import secrets
 
 from argon2.low_level import Type, hash_secret_raw
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 
 MAGIC = b"NKEY"
@@ -48,3 +49,12 @@ def unpack_header(data):
 
 def derive_key(password, salt, m, t, p):
     return hash_secret_raw(secret=password, salt=salt, time_cost=t, memory_cost=m, parallelism=p, hash_len=KEY_LEN, type=Type.ID)
+
+
+def encrypt(plaintext, password, m=DEFAULT_M, t=DEFAULT_T, p=DEFAULT_P) -> bytes:
+    salt = secrets.token_bytes(SALT_LEN)
+    nonce = secrets.token_bytes(NONCE_LEN)
+    key = derive_key(password, salt, m, t, p)
+    header = pack_header(m, t, p, salt, nonce)
+    cipher_text = AESGCM(key).encrypt(nonce, plaintext, header)
+    return header + cipher_text

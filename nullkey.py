@@ -11,7 +11,7 @@ NONCE_LEN = 12
 TAG_LEN = 16
 KEY_LEN = 32
 DEFAULT_T = 3
-DEFAULT_M = 64 * 1024  # KiB
+DEFAULT_M = 512 * 1024  # KiB
 DEFAULT_P = 4
 MAX_M = 1024 * 1024  # KiB
 MAX_T = 100
@@ -44,3 +44,7 @@ def unpack_header(data):
     if not (8 * p <= m <= MAX_M):
         raise ValueError(f"Invalid memory cost: {m} KiB (allowed {8 * p}..{MAX_M})")
     return m, t, p, salt, nonce
+
+
+def derive_key(password, salt, m, t, p):
+    return hash_secret_raw(secret=password, salt=salt, time_cost=t, memory_cost=m, parallelism=p, hash_len=KEY_LEN, type=Type.ID)

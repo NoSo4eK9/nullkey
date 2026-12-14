@@ -1,5 +1,8 @@
 import struct
 import secrets
+import argparse
+import getpass
+import unicodedata
 
 from argon2.low_level import Type, hash_secret_raw
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -72,3 +75,64 @@ def decrypt(data, password) -> bytes:
         return AESGCM(key).decrypt(nonce, ciphertext, header)
     except InvalidTag:
         raise ValueError("Wrong password or corrupted file") from None
+
+
+def write_output(path, data, force):
+    if force:
+        with open(path, "wb") as f:
+            f.write(data)
+    else:
+        with open(path, "xb") as f:
+            f.write(data)
+
+
+
+def read_password(confirm: bool=False):
+    password = getpass.getpass("Password: ")
+    normalized = unicodedata.normalize("NFC", password)
+    if len(password) == 0:
+        raise ValueError("Empty password")
+    if confirm:
+        repeat_password = getpass.getpass("Repeat password: ")
+        if repeat_password != password:
+            raise ValueError("Passwords do not match")
+    return normalized.encode("utf-8")
+
+
+def cmd_encrypt(args):
+    with open(args.input, "rb") as f:
+        data = f.read()
+    encrypted_data = encrypt(data, read_password(True)) 
+    write_output(args.output, encrypted_data, args.force)
+
+def cmd_decrypt(args):
+    with open(args.input, "rb") as f:
+        data = f.read()
+    decrypted_data = decrypt(data, read_password(False))
+    write_output(args.output, decrypted_data, args.force)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="nullkey", description="Encrypt and decrypt files with Argon2id + AES-256-GCM")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    encrypt_parser = subparsers.add_parser("encrypt", help="encrypt a file")
+    encrypt_parser.add_argument("-i", "--input", required=True, help="file to encrypt")
+    encrypt_parser.add_argument("-o", "--output", required=True, help="output file")
+    encrypt_parser.add_argument("--force", action="store_true", help="overwrite output file if it exists")
+
+    decrypt_parser = subparsers.add_parser("decrypt", help="decrypt a file")
+    decrypt_parser.add_argument("-i", "--input", required=True, help="file to decrypt")
+    decrypt_parser.add_argument("-o", "--output", required=True, help="output file")
+    decrypt_parser.add_argument("--force", action="store_true", help="overwrite output file if it exists")
+    
+    args = parser.parse_args()
+
+    if args.command == "encrypt":
+        cmd_encrypt(args)
+    else:
+        cmd_decrypt(args)
+
+
+if __name__ == "__main__":
+    main()

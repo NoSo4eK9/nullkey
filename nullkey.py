@@ -91,7 +91,8 @@ def read_password(confirm: bool=False):
         raise ValueError("Empty password")
     if confirm:
         repeat_password = getpass.getpass("Repeat password: ")
-        if repeat_password != password:
+        normalized2 = unicodedata.normalize("NFC", repeat_password)
+        if normalized2 != normalized:
             raise ValueError("Passwords do not match")
     return normalized.encode("utf-8")
 

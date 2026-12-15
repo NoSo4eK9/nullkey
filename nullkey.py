@@ -1,4 +1,5 @@
 import struct
+import sys
 import secrets
 import argparse
 import getpass
@@ -78,13 +79,9 @@ def decrypt(data, password) -> bytes:
 
 
 def write_output(path, data, force):
-    if force:
-        with open(path, "wb") as f:
+    mode = "wb" if force else "xb"
+    with open(path, mode) as f:
             f.write(data)
-    else:
-        with open(path, "xb") as f:
-            f.write(data)
-
 
 
 def read_password(confirm: bool=False):

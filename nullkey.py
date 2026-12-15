@@ -126,10 +126,16 @@ def main():
     
     args = parser.parse_args()
 
-    if args.command == "encrypt":
-        cmd_encrypt(args)
-    else:
-        cmd_decrypt(args)
+    try:
+        if args.command == "encrypt":
+            cmd_encrypt(args)
+        else:
+            cmd_decrypt(args)
+    except (ValueError, OSError) as e:
+        print(f"nullkey: error: {e}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
 
 
 if __name__ == "__main__":

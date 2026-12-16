@@ -4,11 +4,13 @@ A password-based file encryption tool (Argon2id + AES-256-GCM) with a custom con
 
 ## Installation
 
-- git clone https://github.com/NoSo4eK9/nullkey.git
-- cd nullkey
-- python3 -m venv .venv
-- source .venv/bin/activate
-- pip install -r requirements.txt
+```bash
+git clone https://github.com/NoSo4eK9/nullkey.git
+cd nullkey
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
 ## Usage
 
@@ -19,7 +21,7 @@ python nullkey.py {encrypt, decrypt} -i INPUT -o OUTPUT [--force]
 ### Options / Arguments
 
 - `--input` (`-i`): Path to the source file (required)
-- `--output` (`-o`): Path ro write the result to (required)
+- `--output` (`-o`): Path to write the result to (required)
 - `--force`: Overwrite the output file if it exists
 
 ## Examples
@@ -29,14 +31,11 @@ Encryption:
 $ python nullkey.py encrypt -i a.txt -o a.bin
 Password: 
 Repeat password:
-
 ```
-
 Decryption:
 ```bash
 $ python nullkey.py decrypt -i a.bin -o b.txt --force
 Password: 
-
 ```
 
 The password is requested interactively, and it must be entered twice during encryption
@@ -86,6 +85,6 @@ Password processing:
 
 ## Security notes
 
-- Protects against the alteration of any byte within a file, as well as if an attacker who obains the file but not the password 
+- Protects against the alteration of any byte within a file, as well as if an attacker who obtains the file but not the password 
 - Will not provide protection against a keylogger or a compromised system, a weak password, the mere existence of a file, or its approximate size: the encrypted file is exactly 58 bytes larger than the original (42-byte header + 16 byte tag), so its size reveals the size of the plaintext down to the exact byte.
 - Python does not allow for the reliable erasure of keys and passwords from memory, as bytes and str objects are immutable; furthermore, the entire file is read into memory at once, which means large files might not fit 

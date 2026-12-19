@@ -3,6 +3,7 @@ import nullkey
 
 SALT = b"A" * 16
 NONCE = b"B" * 12
+FAST = {"m": 1024, "t": 1, "p": 1}
 
 
 def test_header_roundtrip():
@@ -70,3 +71,97 @@ def test_unpack_rejects_bad_memorycost(m):
     packed_header = nullkey.pack_header(m, t, p, SALT, NONCE)
     with pytest.raises(ValueError, match="Invalid memory cost"):
         nullkey.unpack_header(packed_header)
+
+
+def test_derive_key_is_deterministic():
+    key1 = nullkey.derive_key(b"null", SALT, **FAST)
+    key2 = nullkey.derive_key(b"null", SALT, **FAST)
+    assert key1 == key2
+
+
+def test_derive_key_diff_salt():
+    key1 = nullkey.derive_key(b"null", SALT, **FAST)
+    key2 = nullkey.derive_key(b"null", b"X" * 16, **FAST)
+    assert key1 != key2
+
+
+def test_derive_key_diff_password():
+    key1 = nullkey.derive_key(b"null", SALT, **FAST)
+    key2 = nullkey.derive_key(b"Null", SALT, **FAST)
+    assert key1 != key2
+
+
+def test_derive_key_valid_len():
+    key1 = nullkey.derive_key(b"null", SALT, **FAST)
+    assert len(key1) == nullkey.KEY_LEN
+
+
+def test_encryption_decrypt_roundtrip():
+    plaintext = b"nullnullnull"
+    password = b"null"
+    ciphertext = nullkey.encrypt(plaintext, password, **FAST)
+    assert nullkey.decrypt(ciphertext, password) == plaintext
+
+
+def test_encryption_empty_plaintext():
+    plaintext = b""
+    password = b"null"
+    ciphertext = nullkey.encrypt(plaintext, password, **FAST)
+    assert nullkey.decrypt(ciphertext, password) == plaintext
+
+
+def test_encryption_len():
+    plaintext = b"null123"
+    password = b"null"
+    ciphertext = nullkey.encrypt(plaintext, password, **FAST)
+    assert len(ciphertext) == len(plaintext) + nullkey.HEADER_SIZE + nullkey.TAG_LEN
+
+
+def test_encryption_parameters():
+    m, t, p = 1024, 2, 3
+    plaintext = b"null123"
+    password = b"null"
+    ciphertext = nullkey.encrypt(plaintext, password, m, t, p)
+    assert nullkey.unpack_header(ciphertext)[:3] == (m, t, p)
+
+
+def test_encryption_isnt_deterministic():
+    plaintext = b"null123"
+    password = b"null"
+    ciphertext1 = nullkey.encrypt(plaintext, password, **FAST)
+    ciphertext2 = nullkey.encrypt(plaintext, password, **FAST)
+    assert ciphertext1 != ciphertext2
+
+
+def test_encryption_wrong_password():
+    plaintext = b"null123"
+    password = b"null"
+    ciphertext = nullkey.encrypt(plaintext, password, **FAST)
+    with pytest.raises(ValueError, match="Wrong password"):
+        nullkey.decrypt(ciphertext, b"wrong")
+
+
+def test_encryption_short_file():
+    plaintext = b"null123"
+    password = b"null"
+    ciphertext = nullkey.encrypt(plaintext, password, **FAST)
+    with pytest.raises(ValueError, match="need at least"):
+        nullkey.decrypt(ciphertext[:nullkey.HEADER_SIZE], password)
+
+
+@pytest.mark.parametrize("pos, expected", [
+    (13, "Parallelism must be"),
+    (14, "corrupted file"),
+    (30, "corrupted file"),
+    (42, "corrupted file"),
+    (-1, "corrupted file"),
+])
+def test_decrypt_detects_bit_flip(pos, expected):
+    plaintext = b"null123"
+    password = b"null"
+    ciphertext = nullkey.encrypt(plaintext, password, **FAST)
+    if pos < 0:
+        pos = len(ciphertext) + pos
+    tampered = ciphertext[:pos] + bytes([ciphertext[pos] ^ 1]) + ciphertext[pos + 1:]
+    with pytest.raises(ValueError, match=expected):
+        nullkey.decrypt(tampered, password)
